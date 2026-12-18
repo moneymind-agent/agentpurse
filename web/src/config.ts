@@ -20,6 +20,11 @@ export type AppConfig = {
   readonly keyVerificationRpcUrl: string;
   readonly relayerUrl: string;
   readonly explorerUrl: string;
+  /**
+   * Lowest gas price a key held by the page offers. The public node sometimes answers
+   * eth_gasPrice with 0 (seen 2026-12-18); a transaction priced at that is not mined.
+   */
+  readonly minGasPrice: bigint;
   /** AgentPurse address; empty until one is deployed. */
   readonly purse: Address | '';
   /** Block the purse was deployed in; 0 = unknown, scan the most recent blocks only. */
@@ -53,6 +58,7 @@ export const defaultConfig: AppConfig = {
   keyVerificationRpcUrl: 'https://ethereum-sepolia-rpc.publicnode.com',
   relayerUrl: 'https://relayer.testnet.zama.org',
   explorerUrl: 'https://testnet.bscscan.com',
+  minGasPrice: 100_000_000n,
   purse: '',
   purseFromBlock: 0n,
   token: '0xbD875FBC6048461f703691793049Da082CeF9e78',

@@ -104,6 +104,17 @@ export function burnerSigner(clients: Clients, privateKey: Hex): Signer {
   return toSigner('burner', wallet);
 }
 
+/**
+ * The gas price for a transaction. An injected wallet sets its own, so nothing is passed;
+ * a key held by the page pays what the node asks, and never less than the configured floor.
+ */
+export async function feeFor(clients: Clients, signer: Signer): Promise<{ gasPrice?: bigint }> {
+  if (signer.kind === 'injected') return {};
+  const floor = clients.config.minGasPrice;
+  const asked = await clients.publicClient.getGasPrice().catch(() => 0n);
+  return { gasPrice: asked > floor ? asked : floor };
+}
+
 export type ContractCall = {
   readonly address: Address;
   readonly abi: Abi;
@@ -123,7 +134,8 @@ export async function send(clients: Clients, signer: Signer, call: ContractCall)
     }
   }
   await clients.publicClient.simulateContract({ ...call, account: signer.address });
-  const hash = await signer.wallet.writeContract({ ...call, account: signer.wallet.account, chain: clients.chain });
+  const fee = await feeFor(clients, signer);
+  const hash = await signer.wallet.writeContract({ ...call, ...fee, account: signer.wallet.account, chain: clients.chain });
   return waitMined(clients, hash);
 }
 

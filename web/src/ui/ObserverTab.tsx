@@ -75,7 +75,7 @@ export function ObserverTab({ active }: { active: boolean }) {
   }, [state, scan]);
 
   const known = rows.filter((r) => clear.has(r.handle)).length;
-  const trusted = scan ? trustedPayeesOf(scan.events) : [];
+  const trusted = state ? trustedPayeesOf(state) : [];
 
   return (
     <div className="stack">
@@ -119,7 +119,7 @@ export function ObserverTab({ active }: { active: boolean }) {
             <dt>Trusted payees</dt>
             <dd>
               {trusted.length === 0
-                ? 'none in the history read'
+                ? 'none'
                 : trusted.map((p) => (
                     <span key={p} className="arg">
                       <Addr value={p} />

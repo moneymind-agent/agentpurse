@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "smoke": "node scripts/smoke.ts"
+    "smoke": "node scripts/smoke.ts",
+    "e2e": "node scripts/e2e.ts"
   },
   "dependencies": {
     "@fhevm/sdk": "^0.14.9",

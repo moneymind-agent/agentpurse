@@ -5,7 +5,7 @@ import type { Clients } from './clients.ts';
 import { PlainError } from './errors.ts';
 import { encryptUint64 } from './fhe.ts';
 import { readBalanceHandle } from './token.ts';
-import { send, waitMined, type Signer } from './wallet.ts';
+import { feeFor, send, waitMined, type Signer } from './wallet.ts';
 
 const abi = agentPurseAbi;
 const looseAbi = agentPurseAbi as Abi;
@@ -35,6 +35,12 @@ export type HoldRow = {
   readonly amount: Hex;
 };
 
+export type PayeeRow = {
+  readonly address: Address;
+  /** The current answer of `trustedPayee`; false for a payee whose trust was withdrawn. */
+  readonly trusted: boolean;
+};
+
 export type PurseState = {
   readonly address: Address;
   readonly owner: Address;
@@ -48,6 +54,8 @@ export type PurseState = {
   readonly balance: Hex;
   readonly agents: readonly AgentRow[];
   readonly holds: readonly HoldRow[];
+  /** Every payee whose trust was ever set, from the contract's own list (no event history needed). */
+  readonly payees: readonly PayeeRow[];
   readonly blockNumber: bigint;
 };
 
@@ -74,19 +82,27 @@ export async function readPurse(clients: Clients, purse: Address): Promise<Purse
         { ...c, functionName: 'payeeThreshold' },
         { ...c, functionName: 'agentCount' },
         { ...c, functionName: 'holdCount' },
+        { ...c, functionName: 'payeeCount' },
       ],
     });
   } catch {
     throw new PlainError('The contract at this address does not answer like an AgentPurse.');
   }
-  const [owner, pendingOwner, auditor, token, vetoWindow, maxStrikes, payeeThreshold, agentCount, holdCount] = head;
+  const [owner, pendingOwner, auditor, token, vetoWindow, maxStrikes, payeeThreshold, agentCount, holdCount, payeeCount] = head;
 
-  const agentAddresses = await publicClient.multicall({
-    allowFailure: false,
-    blockNumber,
-    contracts: range(agentCount).map((i) => ({ ...c, functionName: 'agentAt' as const, args: [i] as const })),
-  });
-  const [agentInfos, holdInfos, balance] = await Promise.all([
+  const [agentAddresses, payeeAddresses] = await Promise.all([
+    publicClient.multicall({
+      allowFailure: false,
+      blockNumber,
+      contracts: range(agentCount).map((i) => ({ ...c, functionName: 'agentAt' as const, args: [i] as const })),
+    }),
+    publicClient.multicall({
+      allowFailure: false,
+      blockNumber,
+      contracts: range(payeeCount).map((i) => ({ ...c, functionName: 'payeeAt' as const, args: [i] as const })),
+    }),
+  ]);
+  const [agentInfos, holdInfos, payeeTrust, balance] = await Promise.all([
     publicClient.multicall({
       allowFailure: false,
       blockNumber,
@@ -96,6 +112,11 @@ export async function readPurse(clients: Clients, purse: Address): Promise<Purse
       allowFailure: false,
       blockNumber,
       contracts: range(holdCount).map((i) => ({ ...c, functionName: 'holdInfo' as const, args: [i] as const })),
+    }),
+    publicClient.multicall({
+      allowFailure: false,
+      blockNumber,
+      contracts: payeeAddresses.map((a) => ({ ...c, functionName: 'trustedPayee' as const, args: [a] as const })),
     }),
     readBalanceHandle(clients, token, purse),
   ]);
@@ -107,7 +128,8 @@ export async function readPurse(clients: Clients, purse: Address): Promise<Purse
   const holds = holdInfos.map(([agent, payee, releaseAt, state, amount], i): HoldRow => {
     return { id: BigInt(i), agent, payee, releaseAt, state: HOLD_STATES[state] ?? 'pending', amount };
   });
-  return { address: purse, owner, pendingOwner, auditor, token, vetoWindow, maxStrikes, payeeThreshold, balance, agents, holds, blockNumber };
+  const payees = payeeAddresses.map((address, i): PayeeRow => ({ address, trusted: payeeTrust[i]! }));
+  return { address: purse, owner, pendingOwner, auditor, token, vetoWindow, maxStrikes, payeeThreshold, balance, agents, holds, payees, blockNumber };
 }
 
 function range(n: bigint): bigint[] {
@@ -282,15 +304,9 @@ export function mergePayments(
   });
 }
 
-/** The trusted-payee list as the events tell it (the contract keeps a mapping, which cannot be listed). */
-export function trustedPayeesOf(events: readonly PurseEvent[]): Address[] {
-  const state = new Map<string, { payee: Address; trusted: boolean }>();
-  for (const e of events) {
-    if (e.name !== 'PayeeTrustSet') continue;
-    const payee = e.args.payee as Address;
-    state.set(payee.toLowerCase(), { payee, trusted: e.args.trusted as boolean });
-  }
-  return [...state.values()].filter((s) => s.trusted).map((s) => s.payee);
+/** The payees that are trusted now, from the list the contract keeps. */
+export function trustedPayeesOf(state: Pick<PurseState, 'payees'>): Address[] {
+  return state.payees.filter((p) => p.trusted).map((p) => p.address);
 }
 
 export function isTrustedPayee(clients: Clients, purse: Address, payee: Address): Promise<boolean> {
@@ -336,7 +352,8 @@ export async function deployPurse(
     bytecode: agentPurseBytecode,
     args: [parameters.token, parameters.vetoWindowSeconds, parameters.maxStrikes],
   });
-  const hash = await signer.wallet.sendTransaction({ account: signer.wallet.account, chain: clients.chain, data });
+  const fee = await feeFor(clients, signer);
+  const hash = await signer.wallet.sendTransaction({ ...fee, account: signer.wallet.account, chain: clients.chain, data });
   const receipt = await waitMined(clients, hash);
   if (!receipt.contractAddress) throw new PlainError('The deployment was mined but created no contract.');
   return { address: receipt.contractAddress, blockNumber: receipt.blockNumber, transactionHash: hash };

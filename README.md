@@ -144,6 +144,8 @@ cd web
 npm install
 npm run dev      # http://localhost:5173
 npm run smoke    # read-only check against BSC testnet, no key, no transaction
+npm run e2e -- --dry   # preflight of the full testnet story (scripts/e2e.ts); without --dry and with a funded
+                       # BSC_TESTNET_PRIVATE_KEY it deploys a purse and checks every outcome on chain 97
 ```
 
 Encryption runs in the browser through `@fhevm/sdk`; the page never asks for a private key. Addresses and endpoints

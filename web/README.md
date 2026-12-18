@@ -13,6 +13,8 @@ npm run build      # typecheck, then a static build in dist/
 npm run preview    # serves dist/ on http://localhost:4173
 npm run typecheck  # tsc --noEmit
 npm run smoke      # read-only check of src/lib against BSC testnet (no key, no transaction)
+npm run e2e -- --dry                              # preflight of the full story: no transaction
+BSC_TESTNET_PRIVATE_KEY=0x… npm run e2e           # the full story with real transactions (about 0.0022 tBNB)
 ```
 
 The build uses relative asset paths (`base: './'`), so `dist/` can be dropped under any sub-path, for example GitHub Pages.
@@ -52,6 +54,7 @@ src/lib/                 all chain logic, no React, runs under node
 src/ui/                  React: OwnerTab, AgentTab, ObserverTab, shared bits
 src/App.tsx              shell: purse bar, tabs, "How it works", footer
 scripts/smoke.ts         read-only test of src/lib against the live testnet
+scripts/e2e.ts           deploy, fund, set limits, seven payments, veto, release, decrypt as every party; checks each outcome
 scripts/sync-artifact.mjs
 scripts/ui-check.mjs     optional headless-browser check of the built page (needs playwright-core and a Chromium)
 ```

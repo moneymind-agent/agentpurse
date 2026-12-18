@@ -21,7 +21,7 @@ const FUNDING_LABELS: Record<Exclude<FundingStep, 'encrypt'>, string> = {
 
 export function OwnerTab({ signer, setSigner }: { signer: Signer | null; setSigner: (s: Signer | null) => void }) {
   const app = useApp();
-  const { clients, config, purse, state, scan, token, decimals, symbol } = app;
+  const { clients, config, purse, state, token, decimals, symbol } = app;
   const session = useMemo(() => (signer ? new DecryptSession(clients, signer.address, signer.typedData) : null), [clients, signer]);
   const isOwner = !!signer && !!state && signer.address.toLowerCase() === state.owner.toLowerCase();
   const isAuditor = !!signer && !!state && signer.address.toLowerCase() === state.auditor.toLowerCase();
@@ -86,7 +86,7 @@ export function OwnerTab({ signer, setSigner }: { signer: Signer | null; setSign
   const [withdrawTo, setWithdrawTo] = useState('');
   const [withdrawAmount, setWithdrawAmount] = useState('');
 
-  const trusted = useMemo(() => (scan ? purseLib.trustedPayeesOf(scan.events) : []), [scan]);
+  const trusted = useMemo(() => (state ? purseLib.trustedPayeesOf(state) : []), [state]);
   const nowSeconds = Math.floor(Date.now() / 1000);
   const tokenMatches = !state || state.token.toLowerCase() === config.token.toLowerCase();
 
@@ -474,7 +474,7 @@ export function OwnerTab({ signer, setSigner }: { signer: Signer | null; setSign
             ))}
           </ul>
         ) : (
-          <p className="muted">None found in the event history that was read.</p>
+          <p className="muted">None. Every payment above the threshold is held.</p>
         )}
         <div className="row">
           <Field label="Payee address">
