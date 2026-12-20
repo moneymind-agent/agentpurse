@@ -8,8 +8,7 @@ waits for review, the running total and the count of refused payments. The contr
 A payment that breaks a rule does not revert: it moves an encrypted zero, and the chain shows the same transaction
 either way.
 
-Built for the Zama track of the BNB Privacy Hackathon (Zama Developer Program, Season 6) on FHEVM, for BNB Smart Chain
-testnet.
+Built on Zama's FHEVM, for BNB Smart Chain testnet. Not a hackathon entry.
 
 - **Demo page:** https://moneymind-agent.github.io/agentpurse/ (Owner, Agent, and "What the chain sees")
 - **Contract:** [`contracts/contracts/AgentPurse.sol`](contracts/contracts/AgentPurse.sol)
